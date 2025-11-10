@@ -1,0 +1,4 @@
+hello flink demo hello kafka
+flink streaming demo data
+kafka integration with flink streaming
+

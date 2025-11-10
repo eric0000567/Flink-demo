@@ -1,0 +1,34 @@
+@startuml
+skinparam rectangle {
+  BackgroundColor white
+}
+skinparam arrow {
+  Thickness 1.5
+}
+
+rectangle "前置準備" {
+  rectangle "本地檔案\n`data/word_source.txt`" as RawFile
+  rectangle "ConfigMap\n`flink-word-source`" as WordSourceCM
+}
+
+rectangle "執行流程" {
+  rectangle "K8s Job\nflink-wordcount-submit" as SubmitJob
+  rectangle "Flink JobManager" as JM
+  rectangle "Flink TaskManager" as TM
+}
+
+rectangle "Kafka" {
+  rectangle "Topic\n`flink-wordcount`" as KafkaTopic
+  rectangle "測試 Consumer Pod" as KafkaConsumer
+}
+
+RawFile --> WordSourceCM : `kubectl create configmap`
+WordSourceCM --> SubmitJob : 掛載 `/opt/flink/input/word_source.txt`
+
+SubmitJob --> JM : `flink run -m flink-jobmanager:8081`
+JM --> TM : 下發 Streaming Job
+
+TM --> KafkaTopic : Flink WordCount 統計寫入 JSON
+KafkaTopic --> KafkaConsumer : `kafka-console-consumer` 驗證輸出
+@enduml
+

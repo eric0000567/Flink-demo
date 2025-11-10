@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kafka-producer
+  namespace: kafka
+spec:
+  containers:
+    - name: producer
+      image: quay.io/strimzi/kafka:latest-kafka-4.1.0
+      command:
+        - sh
+        - -c
+        - sleep infinity
+      tty: true
+      stdin: true

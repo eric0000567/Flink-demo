@@ -1,0 +1,13 @@
+jobmanager.rpc.address: flink-jobmanager
+jobmanager.rpc.port: 6123
+jobmanager.memory.process.size: 1600m
+taskmanager.memory.process.size: 1728m
+taskmanager.numberOfTaskSlots: 2
+parallelism.default: 1
+rest.address: flink-jobmanager
+rest.bind-address: 0.0.0.0
+rest.bind-port: 8081
+rest.port: 8081
+pipeline.jars: file:///opt/flink/usrlib/flink-connector-kafka.jar
+pipeline.classpaths: file:///opt/flink/usrlib/kafka-clients.jar
+

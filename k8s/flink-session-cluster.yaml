@@ -1,0 +1,188 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flink-jobmanager
+  namespace: flink
+  labels:
+    app: flink
+    component: jobmanager
+spec:
+  clusterIP: None
+  selector:
+    app: flink
+    component: jobmanager
+  ports:
+    - name: rpc
+      port: 6123
+      targetPort: 6123
+    - name: blob
+      port: 6124
+      targetPort: 6124
+    - name: ui
+      port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-jobmanager
+  namespace: flink
+  labels:
+    app: flink
+    component: jobmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flink
+      component: jobmanager
+  template:
+    metadata:
+      labels:
+        app: flink
+        component: jobmanager
+    spec:
+      serviceAccountName: default
+      initContainers:
+        - name: download-kafka-connector
+          image: curlimages/curl:8.10.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - >
+              set -euo pipefail;
+              mkdir -p /opt/flink/usrlib;
+              curl -fL https://repo1.maven.org/maven2/org/apache/flink/flink-connector-kafka/3.2.0-1.19/flink-connector-kafka-3.2.0-1.19.jar
+              -o /opt/flink/usrlib/flink-connector-kafka.jar;
+              curl -fL https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.7.0/kafka-clients-3.7.0.jar
+              -o /opt/flink/usrlib/kafka-clients.jar
+          volumeMounts:
+            - name: flink-usrlib
+              mountPath: /opt/flink/usrlib
+      containers:
+        - name: jobmanager
+          image: apache/flink:1.19.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - >
+              set -euo pipefail;
+              export DEBIAN_FRONTEND=noninteractive;
+              apt-get update;
+              apt-get install -y --no-install-recommends python3 python3-pip;
+              pip3 install --no-cache-dir apache-flink==1.19.1;
+              ln -sf python3 /usr/bin/python;
+              apt-get clean;
+              rm -rf /var/lib/apt/lists/*;
+              cp /opt/flink/usrlib/*.jar /opt/flink/lib/;
+              ./bin/jobmanager.sh start-foreground
+          env:
+            - name: JOB_MANAGER_RPC_ADDRESS
+              value: flink-jobmanager
+          ports:
+            - containerPort: 6123
+              name: rpc
+            - containerPort: 6124
+              name: blob
+            - containerPort: 8081
+              name: ui
+          volumeMounts:
+            - name: flink-usrlib
+              mountPath: /opt/flink/usrlib
+            - name: word-source
+              mountPath: /opt/flink/input
+              readOnly: true
+            - name: flink-conf
+              mountPath: /opt/flink/conf/flink-conf.yaml
+              subPath: flink-conf.yaml
+      volumes:
+        - name: flink-usrlib
+          emptyDir: {}
+        - name: word-source
+          configMap:
+            name: flink-word-source
+        - name: flink-conf
+          configMap:
+            name: flink-conf
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-taskmanager
+  namespace: flink
+  labels:
+    app: flink
+    component: taskmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flink
+      component: taskmanager
+  template:
+    metadata:
+      labels:
+        app: flink
+        component: taskmanager
+    spec:
+      serviceAccountName: default
+      initContainers:
+        - name: download-kafka-connector
+          image: curlimages/curl:8.10.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - >
+              set -euo pipefail;
+              mkdir -p /opt/flink/usrlib;
+              curl -fL https://repo1.maven.org/maven2/org/apache/flink/flink-connector-kafka/3.2.0-1.19/flink-connector-kafka-3.2.0-1.19.jar
+              -o /opt/flink/usrlib/flink-connector-kafka.jar;
+              curl -fL https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.7.0/kafka-clients-3.7.0.jar
+              -o /opt/flink/usrlib/kafka-clients.jar
+          volumeMounts:
+            - name: flink-usrlib
+              mountPath: /opt/flink/usrlib
+      containers:
+        - name: taskmanager
+          image: apache/flink:1.19.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - >
+              set -euo pipefail;
+              export DEBIAN_FRONTEND=noninteractive;
+              apt-get update;
+              apt-get install -y --no-install-recommends python3 python3-pip;
+              pip3 install --no-cache-dir apache-flink==1.19.1;
+              ln -sf python3 /usr/bin/python;
+              apt-get clean;
+              rm -rf /var/lib/apt/lists/*;
+              cp /opt/flink/usrlib/*.jar /opt/flink/lib/;
+              ./bin/taskmanager.sh start-foreground
+          env:
+            - name: JOB_MANAGER_RPC_ADDRESS
+              value: flink-jobmanager
+          volumeMounts:
+            - name: flink-usrlib
+              mountPath: /opt/flink/usrlib
+            - name: word-source
+              mountPath: /opt/flink/input
+              readOnly: true
+            - name: flink-conf
+              mountPath: /opt/flink/conf/flink-conf.yaml
+              subPath: flink-conf.yaml
+      volumes:
+        - name: flink-usrlib
+          emptyDir: {}
+        - name: word-source
+          configMap:
+            name: flink-word-source
+        - name: flink-conf
+          configMap:
+            name: flink-conf
+

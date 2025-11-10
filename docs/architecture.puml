@@ -1,0 +1,37 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam rectangle {
+  BackgroundColor white
+}
+
+rectangle "Minikube" {
+  rectangle "Namespace: kafka" {
+    component "Strimzi Operator" as Strimzi
+    component "Kafka Cluster\n`demo-kafka`" as KafkaCluster
+    component "Kafka Producer Pod" as KafkaProducer
+    component "Kafka Consumer Pod" as KafkaConsumer
+  }
+
+  rectangle "Namespace: flink" {
+    component "ConfigMap\n`flink-word-source`" as WordSourceCM
+    component "Flink Session Cluster" as FlinkCluster {
+      component "JobManager Deployment" as JM
+      component "TaskManager Deployment" as TM
+    }
+    component "提交 Job 的 Kubernetes Job\n`flink-wordcount-submit`" as SubmitJob
+  }
+
+  component "外部輸入檔案\n`data/word_source.txt`" as LocalFile
+}
+
+Strimzi --> KafkaCluster : 管理 Kafka CR
+KafkaCluster --> KafkaProducer : 供測試輸入
+KafkaConsumer --> KafkaCluster : 讀取輸出驗證
+
+SubmitJob --> JM : 使用 `/bin/flink run -m flink-jobmanager:8081`
+SubmitJob ..> WordSourceCM : 掛載文字資料 ConfigMap
+JM --> TM : 調度資料流任務
+TM --> KafkaCluster : Flink WordCount 透過 Kafka Sink 寫入 `flink-wordcount` topic
+LocalFile --> WordSourceCM : `kubectl create configmap ...`
+@enduml
+
