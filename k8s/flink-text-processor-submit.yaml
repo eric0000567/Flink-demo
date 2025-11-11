@@ -1,0 +1,89 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flink-text-processor-submit
+  namespace: flink
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: flink
+        component: submitter
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: download-kafka-connector
+          image: curlimages/curl:8.10.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - >
+              set -euo pipefail;
+              mkdir -p /opt/flink/usrlib;
+              curl -fL https://repo1.maven.org/maven2/org/apache/flink/flink-connector-kafka/3.2.0-1.19/flink-connector-kafka-3.2.0-1.19.jar
+              -o /opt/flink/usrlib/flink-connector-kafka.jar;
+              curl -fL https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.7.0/kafka-clients-3.7.0.jar
+              -o /opt/flink/usrlib/kafka-clients.jar
+          volumeMounts:
+            - name: flink-usrlib
+              mountPath: /opt/flink/usrlib
+      containers:
+        - name: submit
+          image: apache/flink:1.19.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+          args:
+            - >
+              set -euo pipefail;
+              export DEBIAN_FRONTEND=noninteractive;
+              apt-get update;
+              apt-get install -y --no-install-recommends python3 python3-pip;
+              pip3 install --no-cache-dir --timeout=300 --retries=5 apache-flink==1.19.1;
+              ln -sf python3 /usr/bin/python;
+              apt-get clean;
+              rm -rf /var/lib/apt/lists/*;
+              cp /opt/flink/usrlib/*.jar /opt/flink/lib/;
+              ./bin/flink run
+              -d
+              -m flink-jobmanager.flink.svc.cluster.local:8081
+              --jarfile /opt/flink/usrlib/flink-connector-kafka.jar
+              -py /opt/flink/job/text_processor.py;
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: __KAFKA_BOOTSTRAP_SERVERS__
+            - name: KAFKA_INPUT_TOPIC
+              value: __KAFKA_INPUT_TOPIC__
+            - name: KAFKA_OUTPUT_TOPIC
+              value: __KAFKA_OUTPUT_TOPIC__
+            - name: KAFKA_GROUP_ID
+              value: __KAFKA_GROUP_ID__
+            - name: FLINK_PARALLELISM
+              value: "__FLINK_PARALLELISM__"
+          volumeMounts:
+            - name: flink-job
+              mountPath: /opt/flink/job
+              readOnly: true
+            - name: flink-usrlib
+              mountPath: /opt/flink/usrlib
+              readOnly: true
+            - name: flink-conf
+              mountPath: /opt/flink/conf/flink-conf.yaml
+              subPath: flink-conf.yaml
+      volumes:
+        - name: flink-job
+          configMap:
+            name: flink-text-processor-job
+            items:
+              - key: text_processor.py
+                path: text_processor.py
+        - name: flink-usrlib
+          emptyDir: {}
+        - name: flink-conf
+          configMap:
+            name: flink-conf
+
