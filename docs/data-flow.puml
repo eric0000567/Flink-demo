@@ -7,28 +7,40 @@ skinparam arrow {
 }
 
 rectangle "前置準備" {
-  rectangle "本地檔案\n`data/word_source.txt`" as RawFile
-  rectangle "ConfigMap\n`flink-word-source`" as WordSourceCM
+  rectangle "Flink 作業程式\n`flink/mask_numbers.py`" as FlinkJob
+  rectangle "ConfigMap\n`flink-mask-job`" as MaskJobCM
+  rectangle "ConfigMap\n`flink-conf`" as FlinkConfCM
+}
+
+rectangle "Kafka Topics" {
+  rectangle "Input Topic\n`flink-input`" as InputTopic
+  rectangle "Output Topic\n`flink-masked-output`" as OutputTopic
 }
 
 rectangle "執行流程" {
-  rectangle "K8s Job\nflink-wordcount-submit" as SubmitJob
+  rectangle "K8s Job\nflink-mask-submit" as SubmitJob
   rectangle "Flink JobManager" as JM
   rectangle "Flink TaskManager" as TM
+  rectangle "數字遮罩處理\n`mask_numbers()`" as MaskProcess
 }
 
-rectangle "Kafka" {
-  rectangle "Topic\n`flink-wordcount`" as KafkaTopic
-  rectangle "測試 Consumer Pod" as KafkaConsumer
+rectangle "測試驗證" {
+  rectangle "Kafka Producer Pod" as KafkaProducer
+  rectangle "Kafka Consumer Pod" as KafkaConsumer
 }
 
-RawFile --> WordSourceCM : `kubectl create configmap`
-WordSourceCM --> SubmitJob : 掛載 `/opt/flink/input/word_source.txt`
+FlinkJob --> MaskJobCM : `kubectl create configmap`
+FlinkConfCM --> SubmitJob : 掛載 Flink 設定檔
+MaskJobCM --> SubmitJob : 掛載 `/opt/flink/job/mask_numbers.py`
 
 SubmitJob --> JM : `flink run -m flink-jobmanager:8081`
 JM --> TM : 下發 Streaming Job
 
-TM --> KafkaTopic : Flink WordCount 統計寫入 JSON
-KafkaTopic --> KafkaConsumer : `kafka-console-consumer` 驗證輸出
-@enduml
+KafkaProducer --> InputTopic : 發送測試訊息\n（包含數字）
 
+TM --> InputTopic : Kafka Source 讀取即時資料
+InputTopic --> MaskProcess : 流式資料輸入
+MaskProcess --> OutputTopic : 數字遮罩處理後寫入\n（數字替換為 *）
+
+OutputTopic --> KafkaConsumer : `kafka-console-consumer` 驗證輸出
+@enduml

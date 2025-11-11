@@ -92,18 +92,12 @@ spec:
           volumeMounts:
             - name: flink-usrlib
               mountPath: /opt/flink/usrlib
-            - name: word-source
-              mountPath: /opt/flink/input
-              readOnly: true
             - name: flink-conf
               mountPath: /opt/flink/conf/flink-conf.yaml
               subPath: flink-conf.yaml
       volumes:
         - name: flink-usrlib
           emptyDir: {}
-        - name: word-source
-          configMap:
-            name: flink-word-source
         - name: flink-conf
           configMap:
             name: flink-conf
@@ -170,18 +164,12 @@ spec:
           volumeMounts:
             - name: flink-usrlib
               mountPath: /opt/flink/usrlib
-            - name: word-source
-              mountPath: /opt/flink/input
-              readOnly: true
             - name: flink-conf
               mountPath: /opt/flink/conf/flink-conf.yaml
               subPath: flink-conf.yaml
       volumes:
         - name: flink-usrlib
           emptyDir: {}
-        - name: word-source
-          configMap:
-            name: flink-word-source
         - name: flink-conf
           configMap:
             name: flink-conf

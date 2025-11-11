@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: flink-wordcount-submit
+  name: flink-mask-submit
   namespace: flink
 spec:
   backoffLimit: 0
@@ -49,24 +49,24 @@ spec:
               rm -rf /var/lib/apt/lists/*;
               cp /opt/flink/usrlib/*.jar /opt/flink/lib/;
               ./bin/flink run
+              -d
               -m flink-jobmanager.flink.svc.cluster.local:8081
               --jarfile /opt/flink/usrlib/flink-connector-kafka.jar
-              -py /opt/flink/job/wordcount_to_kafka.py;
+              -py /opt/flink/job/mask_numbers.py;
           env:
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: __KAFKA_BOOTSTRAP_SERVERS__
+            - name: KAFKA_INPUT_TOPIC
+              value: __KAFKA_INPUT_TOPIC__
             - name: KAFKA_OUTPUT_TOPIC
               value: __KAFKA_OUTPUT_TOPIC__
-            - name: FLINK_INPUT_PATH
-              value: __FLINK_INPUT_PATH__
+            - name: KAFKA_GROUP_ID
+              value: __KAFKA_GROUP_ID__
             - name: FLINK_PARALLELISM
               value: "__FLINK_PARALLELISM__"
           volumeMounts:
             - name: flink-job
               mountPath: /opt/flink/job
-              readOnly: true
-            - name: word-source
-              mountPath: /opt/flink/input
               readOnly: true
             - name: flink-usrlib
               mountPath: /opt/flink/usrlib
@@ -77,13 +77,10 @@ spec:
       volumes:
         - name: flink-job
           configMap:
-            name: flink-wordcount-job
+            name: flink-mask-job
             items:
-              - key: wordcount_to_kafka.py
-                path: wordcount_to_kafka.py
-        - name: word-source
-          configMap:
-            name: flink-word-source
+              - key: mask_numbers.py
+                path: mask_numbers.py
         - name: flink-usrlib
           emptyDir: {}
         - name: flink-conf
