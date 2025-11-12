@@ -6,41 +6,30 @@ skinparam arrow {
   Thickness 1.5
 }
 
-rectangle "前置準備" {
-  rectangle "Flink 作業程式\n`flink/mask_numbers.py`" as FlinkJob
-  rectangle "ConfigMap\n`flink-mask-job`" as MaskJobCM
-  rectangle "ConfigMap\n`flink-conf`" as FlinkConfCM
+title 文字處理作業資料流程
+
+rectangle "使用者操作" {
+  rectangle "終端 1\n發送訊息" as Terminal1
+  rectangle "終端 2\n監控結果" as Terminal2
 }
 
-rectangle "Kafka Topics" {
-  rectangle "Input Topic\n`flink-input`" as InputTopic
-  rectangle "Output Topic\n`flink-masked-output`" as OutputTopic
+rectangle "Kafka" {
+  rectangle "Input Topic\n`flink-input`" as InputTopic #LightBlue
+  rectangle "Output Topic\n`flink-processed-output`" as OutputTopic #LightGreen
 }
 
-rectangle "執行流程" {
-  rectangle "K8s Job\nflink-mask-submit" as SubmitJob
-  rectangle "Flink JobManager" as JM
-  rectangle "Flink TaskManager" as TM
-  rectangle "數字遮罩處理\n`mask_numbers()`" as MaskProcess
+rectangle "Flink 處理" {
+  rectangle "Kafka Source" as KafkaSource
+  rectangle "文字處理\n(數字遮罩、轉小寫、髒話過濾)" as TextProcess #LightYellow
+  rectangle "Kafka Sink" as KafkaSink
 }
 
-rectangle "測試驗證" {
-  rectangle "Kafka Producer Pod" as KafkaProducer
-  rectangle "Kafka Consumer Pod" as KafkaConsumer
-}
+' 使用者操作流程
+Terminal1 --> InputTopic : 發送訊息
+InputTopic --> KafkaSource : 讀取
+KafkaSource --> TextProcess : 處理
+TextProcess --> KafkaSink : 寫入
+KafkaSink --> OutputTopic : 輸出
+OutputTopic --> Terminal2 : 顯示結果
 
-FlinkJob --> MaskJobCM : `kubectl create configmap`
-FlinkConfCM --> SubmitJob : 掛載 Flink 設定檔
-MaskJobCM --> SubmitJob : 掛載 `/opt/flink/job/mask_numbers.py`
-
-SubmitJob --> JM : `flink run -m flink-jobmanager:8081`
-JM --> TM : 下發 Streaming Job
-
-KafkaProducer --> InputTopic : 發送測試訊息\n（包含數字）
-
-TM --> InputTopic : Kafka Source 讀取即時資料
-InputTopic --> MaskProcess : 流式資料輸入
-MaskProcess --> OutputTopic : 數字遮罩處理後寫入\n（數字替換為 *）
-
-OutputTopic --> KafkaConsumer : `kafka-console-consumer` 驗證輸出
 @enduml

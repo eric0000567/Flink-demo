@@ -24,7 +24,6 @@ PROFANITY_MAP = {
     "ass": "butt",
     "bitch": "friend",
     "hell": "heck",
-    # 可以繼續添加更多
 }
 
 
@@ -39,7 +38,7 @@ def to_lowercase(text: str) -> str:
 
 
 def filter_profanity(text: str) -> str:
-    """將髒話替換為友善的詞彙"""
+    """將髒話替換詞彙"""
     result = text
     # 不區分大小寫的替換
     for profanity, replacement in PROFANITY_MAP.items():

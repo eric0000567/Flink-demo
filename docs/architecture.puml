@@ -4,40 +4,48 @@ skinparam rectangle {
   BackgroundColor white
 }
 
+skinparam arrow {
+  Thickness 1.5
+}
+
 rectangle "Minikube" {
   rectangle "Namespace: kafka" {
-    component "Strimzi Operator" as Strimzi
-    component "Kafka Cluster\n`demo-kafka`" as KafkaCluster
-    component "Kafka Topics" as KafkaTopics {
-      component "Input Topic\n`flink-input`" as InputTopic
-      component "Output Topic\n`flink-masked-output`" as OutputTopic
-    }
-    component "Kafka Producer Pod" as KafkaProducer
-    component "Kafka Consumer Pod" as KafkaConsumer
+    component "Kafka Cluster" as KafkaCluster
+    component "Input Topic\n`flink-input`" as InputTopic
+    component "Output Topic\n`flink-processed-output`" as OutputTopic
+    component "Kafka Producer" as KafkaProducer
+    component "Kafka Consumer" as KafkaConsumer
   }
 
   rectangle "Namespace: flink" {
-    component "ConfigMap\n`flink-mask-job`" as MaskJobCM
-    component "ConfigMap\n`flink-conf`" as FlinkConfCM
+    component "ConfigMap\n`flink-text-processor-job`" as JobCM
+    component "ConfigMap\n`flink-conf`" as ConfCM
     component "Flink Session Cluster" as FlinkCluster {
-      component "JobManager Deployment" as JM
-      component "TaskManager Deployment" as TM
+      component "JobManager" as JM
+      component "TaskManager" as TM
     }
-    component "提交 Job 的 Kubernetes Job\n`flink-mask-submit`" as SubmitJob
+    component "Submit Job\n`flink-text-processor-submit`" as SubmitJob
   }
 }
 
-Strimzi --> KafkaCluster : 管理 Kafka CR
-KafkaCluster --> KafkaTopics : 提供 Topics
-KafkaProducer --> InputTopic : 發送測試訊息
-InputTopic --> FlinkCluster : Kafka Source 讀取
-FlinkCluster --> OutputTopic : Kafka Sink 寫入遮罩結果
-OutputTopic --> KafkaConsumer : 讀取驗證結果
+' Kafka 層級關係
+KafkaCluster --> InputTopic
+KafkaCluster --> OutputTopic
 
-SubmitJob --> JM : 使用 `/bin/flink run -m flink-jobmanager:8081`
-SubmitJob ..> MaskJobCM : 掛載 `mask_numbers.py`
-SubmitJob ..> FlinkConfCM : 掛載 Flink 設定檔
-JM --> TM : 調度流式處理任務
-TM --> InputTopic : 從 Kafka 讀取即時資料
-TM --> OutputTopic : 寫入數字遮罩後的結果
+' 資料流向
+KafkaProducer --> InputTopic
+InputTopic --> TM
+TM --> OutputTopic
+OutputTopic --> KafkaConsumer
+
+' Flink 部署關係
+SubmitJob --> JM
+SubmitJob ..> JobCM
+SubmitJob ..> ConfCM
+JM --> TM
+
+' Flink 處理流程
+TM --> InputTopic : Source
+TM --> OutputTopic : Sink
+
 @enduml
